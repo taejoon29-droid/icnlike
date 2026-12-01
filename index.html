@@ -2308,6 +2308,21 @@ body[data-wh-bg="note"] .mh-tile::after{content:"";position:absolute;left:8px;ri
   #modePick .mp-row{position:relative;top:0}
 }
 </style>
+<style id="mp-mobile-order">
+/* 모바일: 시계·날씨를 모드 버튼 아래로 옮겨 겹침 방지 (버튼 → 시계 → 날씨 순) */
+@media (max-width:520px){
+  #modePick{justify-content:flex-start;gap:0;padding-top:calc(22px + env(safe-area-inset-top,0px))}
+  #modePick .mp-row{order:1;margin-top:auto;gap:12px}
+  #modePick:not([data-bg="water"]):not([data-bg="sunset"]):not([data-bg="night"]):not([data-bg="note"]) .mp-tile{min-height:92px}
+  #modePick .mp-top{order:2;position:static!important;top:auto;bottom:auto;left:auto;right:auto;width:100%;max-width:440px;margin:24px 0 auto;padding:0;
+    display:grid!important;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;row-gap:8px;align-content:start;justify-items:center}
+  #modePick .mp-time{grid-column:1 / -1;grid-row:1;justify-self:center;--fw:min(10.5vw,44px);--fh:calc(var(--fw)*1.5);--ff:calc(var(--fw)*1.05);gap:4px}
+  #modePick .mp-time .fc-colon{font-size:calc(var(--fw)*.6)}
+  #modePick .mp-wxi{grid-column:1;grid-row:2;justify-self:end;padding:0 8px 0 0}
+  #modePick .mp-wxt{grid-column:2;grid-row:2;justify-self:start;padding:0 0 0 8px;font-size:1.15rem}
+  #modePick .mp-wxic{font-size:1.8rem}
+}
+</style>
 <style id="menu-topbar-center">
 /* PC 런처 홈: 상단 시계·검색·초기화면 바를 가운데로 모으고, 버튼 묶음 폭에 맞춰 길이 최적화 */
 @media (min-width:601px){
