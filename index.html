@@ -2323,8 +2323,9 @@ body[data-wh-bg="note"] .mh-tile::after{content:"";position:absolute;left:8px;ri
   #modePick .mp-wxt{grid-column:2;grid-row:2;justify-self:start;padding:0 0 0 8px;font-size:1.15rem}
   #modePick .mp-wxic{font-size:1.8rem}
   /* 모바일 초기화면: 날씨 아이콘·온도 숨김 (시계만 표시) */
-  #modePick .mp-wxi,#modePick .mp-wxt{display:none!important}
 }
+/* 초기화면: 날씨 아이콘·온도는 PC/모바일 모두 숨김 */
+#modePick .mp-wxi,#modePick .mp-wxt,#modePick .mp-wx{display:none!important}
 </style>
 <style id="menu-topbar-center">
 /* PC 런처 홈: 상단 시계·검색·초기화면 바를 가운데로 모으고, 버튼 묶음 폭에 맞춰 길이 최적화 */
@@ -2395,6 +2396,16 @@ body.basic-mode:not(.mv-cal):not(.mv-dash)[data-bt]{background:var(--bb-bg)!impo
 .bb-foot button{background:none;border:0;color:var(--bb-sub);font-size:.74rem;font-weight:700;cursor:pointer;padding:8px 14px;text-decoration:underline;text-underline-offset:3px}
 
 @media (prefers-reduced-motion:reduce){.bb-tile,.bb-chip,.bb-act{transition:none}}
+</style>
+<style id="mp-ptr">
+/* 초기화면 당겨서 새로고침 */
+#modePick{overscroll-behavior-y:contain}
+#mpPtr{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:9900;width:40px;height:40px;margin-left:-20px;border-radius:50%;
+  display:grid;place-items:center;background:rgba(255,255,255,.95);color:#4a3426;box-shadow:0 6px 18px rgba(0,0,0,.2);
+  font-size:1.2rem;font-weight:800;opacity:0;transform:translateY(-60px);pointer-events:none;will-change:transform,opacity}
+#mpPtr.go{transition:transform .2s ease}
+#mpPtr.spin span{display:inline-block;animation:mpPtrSpin .7s linear infinite}
+@keyframes mpPtrSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body class="pc-mode">
@@ -9190,6 +9201,45 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.ge
     b.addEventListener('click', function () { choose(b.dataset.mode); });
   });
   var f = box.querySelector('[data-mode="' + (last || 'default') + '"]'); if (f) f.focus();
+})();
+</script>
+<script>
+// 초기화면: 위에서 아래로 끌어당기면 새로고침
+(function () {
+  'use strict';
+  var box = document.getElementById('modePick'); if (!box) return;
+  var ind = document.createElement('div'); ind.id = 'mpPtr'; ind.setAttribute('aria-hidden', 'true'); ind.innerHTML = '<span>↓</span>';
+  document.body.appendChild(ind);
+  var TH = 70, y0 = 0, pull = 0, on = false, busy = false;
+  function show(d) {
+    var p = Math.min(d, 120), r = Math.min(d / TH, 1);
+    ind.style.opacity = r; ind.style.transform = 'translateY(' + (p * .8 - 40) + 'px) rotate(' + (p * 3) + 'deg)';
+    ind.firstChild.textContent = d >= TH ? '↻' : '↓';
+  }
+  function reset() { ind.classList.add('go'); ind.style.opacity = 0; ind.style.transform = 'translateY(-60px)'; setTimeout(function () { ind.classList.remove('go'); }, 220); }
+  box.addEventListener('touchstart', function (e) {
+    if (busy || e.touches.length !== 1 || box.scrollTop > 0) { on = false; return; }
+    y0 = e.touches[0].clientY; pull = 0; on = true; ind.classList.remove('go');
+  }, { passive: true });
+  box.addEventListener('touchmove', function (e) {
+    if (!on || busy) return;
+    var d = e.touches[0].clientY - y0;
+    if (d <= 0 || box.scrollTop > 0) { if (pull) { pull = 0; reset(); } on = d > 0 ? on : false; return; }
+    pull = d; show(d);
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  function end() {
+    if (!on) return; on = false;
+    if (pull >= TH && !busy) {
+      busy = true; ind.classList.add('go', 'spin'); ind.firstChild.textContent = '↻'; ind.style.opacity = 1; ind.style.transform = 'translateY(30px)';
+      setTimeout(function () { location.reload(); }, 250);
+    } else if (pull) reset();
+    pull = 0;
+  }
+  box.addEventListener('touchend', end, { passive: true });
+  box.addEventListener('touchcancel', end, { passive: true });
+  // 모드를 고르고 초기화면이 사라지면 표시기도 제거
+  new MutationObserver(function () { if (!document.getElementById('modePick')) { ind.remove(); this.disconnect(); } }).observe(document.body, { childList: true });
 })();
 </script>
 <script>
