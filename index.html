@@ -2421,6 +2421,10 @@ body.basic-mode:not(.mv-cal):not(.mv-dash)[data-bt]{background:var(--bb-bg)!impo
 .mo-nm-in{display:inline-block;white-space:nowrap}
 .mo-tp{flex:none;font-size:.72rem;font-weight:800;white-space:nowrap}
 </style>
+<style id="auto-flow-css">
+/* 스마트폰: 잘리는 한 줄 글자는 "…" 대신 자동으로 흐름 */
+.mq-auto{text-overflow:clip!important}
+</style>
 </head>
 <body class="pc-mode">
 <div id="modePick" role="dialog" aria-modal="true" aria-label="모드 선택">
@@ -9290,6 +9294,62 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.ge
   setInterval(collect, 500);                 // 목록이 다시 그려지거나 펼쳐져도 따라감
   window.addEventListener('resize', collect);
   collect(); requestAnimationFrame(frame);
+})();
+</script>
+<script>
+// 스마트폰: 한 줄로 잘려 보이는 긴 글(북마크 이름·URL·메모·제목 등)을 오른쪽→왼쪽으로 자동 이동
+// (scrollLeft 직접 이동 방식 — 폰 설정/구형 웹뷰와 무관). 두 줄로 나오는 글, 이달현황 이름(.mo-nm)은 건드리지 않음.
+(function () {
+  'use strict';
+  var mq = window.matchMedia ? window.matchMedia('(max-width:820px)') : { matches: false };
+  var HOLD = 1200, SPEED = 32, sel = '', items = [], t0 = performance.now(), last = {};
+  function buildSel() {
+    var s = ['[style*="ellipsis"]'];
+    try {
+      Array.prototype.forEach.call(document.styleSheets, function (ss) {
+        var rules; try { rules = ss.cssRules; } catch (e) { return; }
+        Array.prototype.forEach.call(rules || [], function (r) {
+          if (!r.selectorText || !r.style) return;
+          var st = r.style, nowrap = /nowrap|pre/.test(st.whiteSpace || ''), hid = /hidden|clip/.test(st.overflow || st.overflowX || '');
+          if ((st.textOverflow === 'ellipsis') || (nowrap && hid)) {
+            r.selectorText.split(',').forEach(function (x) { x = x.trim(); if (x && !/:(hover|focus|active|before|after)|::/.test(x)) s.push(x); });
+          }
+        });
+      });
+    } catch (e) {}
+    sel = s.join(',');
+  }
+  function collect() {
+    var on = mq.matches;
+    var nxt = [];
+    if (on && sel) {
+      var list; try { list = document.querySelectorAll(sel); } catch (e) { list = []; }
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i], tag = el.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'OPTION') continue;
+        if (el.closest('.mo-nm,#modePick,#mpPtr')) continue;
+        if (el.classList.contains('mo-item-name')) continue;
+        if (!el.clientWidth) continue;
+        var cs = getComputedStyle(el);
+        if (!/nowrap|pre/.test(cs.whiteSpace)) continue;
+        var over = el.scrollWidth - el.clientWidth;
+        if (over > 2) { el.classList.add('mq-auto'); nxt.push({ el: el, over: over, dur: over / SPEED * 1000 }); }
+      }
+    }
+    items.forEach(function (o) { if (nxt.every(function (n) { return n.el !== o.el; })) { o.el.scrollLeft = 0; o.el.classList.remove('mq-auto'); } });
+    items = nxt;
+  }
+  function frame(now) {
+    for (var k = 0; k < items.length; k++) {
+      var o = items[k], cyc = HOLD + o.dur + HOLD, ph = (now - t0) % cyc, x = 0;
+      if (ph > HOLD) x = ph >= HOLD + o.dur ? o.over : (ph - HOLD) / o.dur * o.over;
+      o.el.scrollLeft = x;
+    }
+    requestAnimationFrame(frame);
+  }
+  function start() { buildSel(); collect(); setInterval(collect, 700); requestAnimationFrame(frame); }
+  window.addEventListener('resize', collect);
+  if (document.readyState === 'complete') setTimeout(start, 300); else window.addEventListener('load', function () { setTimeout(start, 300); });
 })();
 </script>
 <script>
