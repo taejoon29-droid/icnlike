@@ -2420,7 +2420,6 @@ body.basic-mode:not(.mv-cal):not(.mv-dash)[data-bt]{background:var(--bb-bg)!impo
 .mo-nm{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
 .mo-nm-in{display:inline-block;white-space:nowrap}
 .mo-tp{flex:none;font-size:.72rem;font-weight:800;white-space:nowrap}
-.mo-nm-in{will-change:transform}
 </style>
 </head>
 <body class="pc-mode">
@@ -9259,28 +9258,33 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.ge
 </script>
 <script>
 // 이달현황: 이름이 칸보다 길면 오른쪽→왼쪽으로 자동 이동 (종류 글자는 고정)
+// CSS 애니메이션 대신 scrollLeft 를 직접 움직여서, 폰의 '동작 줄이기'·구형 웹뷰·목록 다시 그리기와 상관없이 동작
 (function () {
   'use strict';
   var modal = document.getElementById('monthlyOverviewModal'); if (!modal) return;
-  function apply() {
+  var HOLD = 1200, SPEED = 32;               // 처음/끝에서 멈추는 시간(ms), 이동 속도(px/초)
+  var boxes = [], t0 = performance.now();
+  function collect() {
+    boxes = [];
     if (getComputedStyle(modal).display === 'none') return;
-    modal.querySelectorAll('.mo-nm').forEach(function (box) {
-      var inn = box.firstElementChild; if (!inn || !box.clientWidth) return;   // 숨겨진 줄은 건너뜀
-      var over = Math.round(inn.scrollWidth - box.clientWidth);
-      var key = over > 2 ? String(over) : '';
-      if (box.getAttribute('data-mq') === key) return;                         // 변화 없으면 그대로 유지
-      box.setAttribute('data-mq', key);
-      if (inn._mqAnim) { inn._mqAnim.cancel(); inn._mqAnim = null; }
-      if (!key || !inn.animate) return;
-      var dur = Math.max(6000, (over / 26 + 4) * 1000);                        // 이름이 길수록 느긋하게
-      inn._mqAnim = inn.animate(
-        [{ transform: 'translateX(0)', offset: 0 }, { transform: 'translateX(0)', offset: 0.18 },
-         { transform: 'translateX(-' + over + 'px)', offset: 0.88 }, { transform: 'translateX(-' + over + 'px)', offset: 1 }],
-        { duration: dur, iterations: Infinity, easing: 'linear' });
+    modal.querySelectorAll('.mo-nm').forEach(function (b) {
+      if (!b.clientWidth) return;            // 접혀서 안 보이는 줄은 제외
+      var over = b.scrollWidth - b.clientWidth;
+      if (over > 2) boxes.push({ el: b, over: over, dur: over / SPEED * 1000 });
+      else if (b.scrollLeft) b.scrollLeft = 0;
     });
   }
-  setInterval(apply, 700);                                                     // 목록이 다시 그려지거나 펼쳐져도 따라감
-  window.addEventListener('resize', function () { modal.querySelectorAll('.mo-nm').forEach(function (b) { b.removeAttribute('data-mq'); }); });
+  function frame(now) {
+    for (var k = 0; k < boxes.length; k++) {
+      var o = boxes[k], cyc = HOLD + o.dur + HOLD, ph = (now - t0) % cyc, x = 0;
+      if (ph > HOLD) x = ph >= HOLD + o.dur ? o.over : (ph - HOLD) / o.dur * o.over;
+      o.el.scrollLeft = x;
+    }
+    requestAnimationFrame(frame);
+  }
+  setInterval(collect, 500);                 // 목록이 다시 그려지거나 펼쳐져도 따라감
+  window.addEventListener('resize', collect);
+  collect(); requestAnimationFrame(frame);
 })();
 </script>
 <script>
