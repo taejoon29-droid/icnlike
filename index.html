@@ -2420,9 +2420,7 @@ body.basic-mode:not(.mv-cal):not(.mv-dash)[data-bt]{background:var(--bb-bg)!impo
 .mo-nm{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
 .mo-nm-in{display:inline-block;white-space:nowrap}
 .mo-tp{flex:none;font-size:.72rem;font-weight:800;white-space:nowrap}
-.mo-nm.mq .mo-nm-in{animation:moMq var(--mq-t,8s) linear infinite;will-change:transform}
-@keyframes moMq{0%,18%{transform:translateX(0)}88%,100%{transform:translateX(calc(-1 * var(--mq-d,0px)))}}
-@media (prefers-reduced-motion:reduce){.mo-nm{text-overflow:ellipsis}.mo-nm.mq .mo-nm-in{animation:none}}
+.mo-nm-in{will-change:transform}
 </style>
 </head>
 <body class="pc-mode">
@@ -9264,24 +9262,25 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.ge
 (function () {
   'use strict';
   var modal = document.getElementById('monthlyOverviewModal'); if (!modal) return;
-  var pending = 0;
   function apply() {
-    pending = 0;
+    if (getComputedStyle(modal).display === 'none') return;
     modal.querySelectorAll('.mo-nm').forEach(function (box) {
-      var inn = box.firstElementChild; if (!inn) return;
-      box.classList.remove('mq'); inn.style.removeProperty('--mq-d');
-      var over = inn.offsetWidth - box.clientWidth;
-      if (over > 2) {
-        box.classList.add('mq');
-        inn.style.setProperty('--mq-d', over + 'px');
-        inn.style.setProperty('--mq-t', Math.max(6, over / 26 + 4).toFixed(1) + 's');
-      }
+      var inn = box.firstElementChild; if (!inn || !box.clientWidth) return;   // 숨겨진 줄은 건너뜀
+      var over = Math.round(inn.scrollWidth - box.clientWidth);
+      var key = over > 2 ? String(over) : '';
+      if (box.getAttribute('data-mq') === key) return;                         // 변화 없으면 그대로 유지
+      box.setAttribute('data-mq', key);
+      if (inn._mqAnim) { inn._mqAnim.cancel(); inn._mqAnim = null; }
+      if (!key || !inn.animate) return;
+      var dur = Math.max(6000, (over / 26 + 4) * 1000);                        // 이름이 길수록 느긋하게
+      inn._mqAnim = inn.animate(
+        [{ transform: 'translateX(0)', offset: 0 }, { transform: 'translateX(0)', offset: 0.18 },
+         { transform: 'translateX(-' + over + 'px)', offset: 0.88 }, { transform: 'translateX(-' + over + 'px)', offset: 1 }],
+        { duration: dur, iterations: Infinity, easing: 'linear' });
     });
   }
-  function schedule() { if (pending) return; pending = setTimeout(apply, 60); }
-  new MutationObserver(schedule).observe(modal, { childList: true, subtree: true });
-  window.addEventListener('resize', schedule);
-  window.addEventListener('orientationchange', schedule);
+  setInterval(apply, 700);                                                     // 목록이 다시 그려지거나 펼쳐져도 따라감
+  window.addEventListener('resize', function () { modal.querySelectorAll('.mo-nm').forEach(function (b) { b.removeAttribute('data-mq'); }); });
 })();
 </script>
 <script>
